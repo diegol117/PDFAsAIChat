@@ -1,9 +1,12 @@
 /**
  * Converts PDF.js textContent into clean semantic editorial HTML.
  * - Separates novel dialogue lines starting with em/en dash (—, –) from blockquotes.
+ * - Automatically splits dense paragraphs by word count + sentence ending (avoiding abbreviations/decimals).
  * - Merges hyphenated line breaks automatically.
  * - Detects headings (h1, h2, h3), lists (ul, ol), blockquotes, and code blocks (pre/code).
  */
+const MIN_PARAGRAPH_WORDS = 50;
+
 export function convertTextContentToHTML(textContent) {
     const items = (textContent.items || []).filter(item => item.str && item.str.trim().length > 0);
     if (items.length === 0) {
@@ -182,7 +185,13 @@ export function convertTextContentToHTML(textContent) {
         if ((vGap > bodySize * 1.75 || isDialogue) && pBuf) {
             flushP();
         }
+
         pBuf = mergeBrokenLines(pBuf, text);
+
+        // Separación automática por conteo mínimo de palabras + punto final de oración
+        if (countWords(pBuf) >= MIN_PARAGRAPH_WORDS && endsWithSentencePeriod(pBuf)) {
+            flushP();
+        }
     });
 
     flushAll();
@@ -193,6 +202,22 @@ export function convertTextContentToHTML(textContent) {
         wordCount: plainWords,
         isScanned: plainWords < 5
     };
+}
+
+function countWords(str) {
+    return str.trim().split(/\s+/).filter(Boolean).length;
+}
+
+function endsWithSentencePeriod(str) {
+    const trimmed = str.trim();
+    // Evita cortar en abreviaturas comunes o decimales como "3.14"
+    if (/\b(?:sr|sra|srta|dr|dra|prof|lic|ing|gral|cap|pág|pag|vol|núm|num|etc|vs|ud|uds)\.?$/i.test(trimmed)) {
+        return false;
+    }
+    if (/\d\.\d+$/.test(trimmed)) {
+        return false;
+    }
+    return /[.!?…]["”»\)\]]*$/.test(trimmed);
 }
 
 function mergeBrokenLines(prev, next) {

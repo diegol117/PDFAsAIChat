@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="theme-color" content="#0b0d10" id="meta-theme-color">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <!-- Primary SEO Meta Tags (English) -->
+    <title>PDFAsAIChat — Read PDFs Like a Gemini or GPT Chat (Dark Mode)</title>
+    <meta name="title" content="PDFAsAIChat — Read PDFs Like a Gemini or GPT Chat (Dark Mode)">
+    <meta name="description" content="Read any PDF comfortably like a Gemini or GPT chat message. Free, 100% private in-browser PDF reader with Dark, Sepia, and Light modes, Serif/Sans fonts, swipe navigation, and auto-saved progress. No uploads required.">
+    <meta name="keywords" content="PDF reader, read PDF like ChatGPT, read PDF like Gemini, dark mode PDF reader, PDF to article, chat-style PDF reader, mobile PDF reader, private PDF reader, client-side PDF, ebook reader web">
+    <meta name="author" content="Diego M. Linares A.">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://diegol117.github.io/PDFAsAIChat/">
+
+    <!-- Open Graph / Facebook / LinkedIn -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://diegol117.github.io/PDFAsAIChat/">
+    <meta property="og:title" content="PDFAsAIChat — Read PDFs Like a Gemini or GPT Chat">
+    <meta property="og:description" content="Transform clunky PDFs into clean, distraction-free web pages styled like a Gemini or GPT chat. 100% local in your browser with Dark, Sepia & Light themes.">
+    <meta property="og:site_name" content="PDFAsAIChat">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:url" content="https://diegol117.github.io/PDFAsAIChat/">
+    <meta name="twitter:title" content="PDFAsAIChat — Read PDFs Like a Gemini or GPT Chat">
+    <meta name="twitter:description" content="Free, privacy-first PDF reader that turns documents into clean, dark-mode web articles like a Gemini or GPT chat. Zero uploads, zero servers.">
+
+    <!-- Structured Data (JSON-LD) for Google Rich Results -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "PDFAsAIChat",
+      "url": "https://diegol117.github.io/PDFAsAIChat/",
+      "description": "Free, privacy-first web application that transforms any PDF document into a clean, distraction-free web article styled like a Gemini or GPT chat, with Dark, Sepia, and Light reading modes.",
+      "applicationCategory": "ProductivityApplication",
+      "operatingSystem": "Any (Web Browser, iOS, Android, Windows, macOS, Linux)",
+      "browserRequirements": "Requires JavaScript. Runs 100% locally in the browser.",
+      "author": {
+        "@type": "Person",
+        "name": "Diego M. Linares A.",
+        "url": "https://diegol117.github.io/"
+      },
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "featureList": [
+        "Read PDFs with the clean aesthetics of a Gemini or GPT chat",
+        "100% local client-side PDF processing for complete privacy",
+        "Dark, Sepia, and Light reading themes",
+        "Serif and Sans-serif editorial typography controls",
+        "Automatic reading progress saved in localStorage",
+        "Single-page and continuous article scroll modes",
+        "Mobile touch swipe and keyboard arrow navigation"
+      ]
+    }
+    </script>
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+
+    <!-- Google Fonts: Plus Jakarta Sans (UI/Sans), Newsreader (Editorial Serif), JetBrains Mono (Metadata/Code) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: ['selector', '[data-theme="dark"]'],
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                        serif: ['"Newsreader"', 'Georgia', 'serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- Modular Styles -->
+    <link rel="stylesheet" href="assets/css/styles.css">
+
+    <!-- PDF.js 3.11.174 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased">
+
+    <!-- Hidden file input -->
+    <input type="file" id="pdf-input" accept=".pdf,application/pdf" class="sr-only">
+
+    <!-- ==================== FIXED TOP TOOLBAR (READER MODE) ==================== -->
+    <header id="top-toolbar" class="sticky-bar sticky top-0 z-40 hidden">
+        <div class="progress-track">
+            <div id="reading-progress-bar" class="progress-fill" style="width: 0%"></div>
+        </div>
+
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <!-- Left: Change PDF + Page Indicator -->
+            <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                <label for="pdf-input" role="button" tabindex="0" class="tool-btn cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium shrink-0">
+                    <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                    </svg>
+                    <span class="hidden sm:inline" data-i18n="changePdf">Change PDF</span>
+                </label>
+
+                <span id="top-page-indicator" class="font-mono text-xs muted-text truncate">
+                    Page 1 / 1
+                </span>
+            </div>
+
+            <!-- Center: Single Page / Continuous toggle -->
+            <div class="segmented-control flex items-center p-1 rounded-xl shrink-0">
+                <button type="button" id="btn-mode-single" class="seg-btn active px-2.5 sm:px-3 py-1 rounded-lg text-xs font-medium" data-i18n="modePage">
+                    Page
+                </button>
+                <button type="button" id="btn-mode-continuous" class="seg-btn px-2.5 sm:px-3 py-1 rounded-lg text-xs font-medium" data-i18n="modeContinuous">
+                    Continuous
+                </button>
+            </div>
+
+            <!-- Right: Language, Theme, Font, Size, Original PDF -->
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="btn-toggle-lang-reader" title="Switch language (EN / ES)" class="tool-btn px-2.5 py-1.5 rounded-xl text-xs font-mono font-semibold">
+                    <span class="lang-badge">EN</span>
+                </button>
+
+                <button type="button" id="btn-toggle-theme" data-i18n-title="themeTitle" title="Switch theme (Dark / Sepia / Light)" class="tool-btn px-2.5 py-1.5 rounded-xl text-xs font-medium">
+                    <span id="theme-label">Dark</span>
+                </button>
+
+                <button type="button" id="btn-toggle-font" data-i18n-title="fontTitle" title="Switch font (Serif / Sans)" class="tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold">
+                    <span id="font-label" class="font-serif">Serif</span>
+                </button>
+
+                <div class="segmented-control flex items-center rounded-xl overflow-hidden">
+                    <button type="button" id="btn-font-down" data-i18n-title="fontDownTitle" title="Decrease font size" class="tool-btn-inline px-2.5 py-1.5 text-xs font-medium">A-</button>
+                    <div class="w-px h-3.5 divider-v"></div>
+                    <button type="button" id="btn-font-up" data-i18n-title="fontUpTitle" title="Increase font size" class="tool-btn-inline px-2.5 py-1.5 text-xs font-medium">A+</button>
+                </div>
+
+                <button type="button" id="btn-toggle-original" data-i18n-title="originalTitle" title="Toggle original PDF view" class="tool-btn inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium">
+                    <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                    </svg>
+                    <span id="original-btn-label" class="hidden md:inline">Original PDF</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== LANDING SCREEN ==================== -->
+    <main id="landing-screen" class="flex-1 flex flex-col items-center justify-center px-4 py-12 relative">
+        <!-- Top-right quick language switcher on landing screen -->
+        <div class="absolute top-4 right-4 sm:top-6 sm:right-6">
+            <button type="button" id="btn-toggle-lang-landing" title="Switch language (EN / ES)" class="tool-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono font-semibold">
+                <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/>
+                </svg>
+                <span class="lang-badge">EN</span>
+            </button>
+        </div>
+
+        <div class="w-full max-w-xl">
+            <div class="flex justify-center mb-5">
+                <span class="badge-pill inline-flex items-center gap-2 px-3 py-1 rounded-full font-mono text-xs">
+                    <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+                    <span data-i18n="badge">PDF → Gemini / GPT Chat Style</span>
+                </span>
+            </div>
+
+            <div class="text-center mb-8">
+                <h1 class="text-3xl sm:text-4xl font-bold tracking-tight mb-3 primary-text" data-i18n="heroTitle">
+                    Read any PDF like a Gemini or GPT chat
+                </h1>
+                <p class="text-sm sm:text-base muted-text max-w-md mx-auto leading-relaxed" data-i18n="heroSubtitle">
+                    Transform your documents into clean, distraction-free web pages with the comfort of an AI chat interface. Dark, Sepia, and Light modes—100% local in your browser.
+                </p>
+            </div>
+
+            <div id="drop-area" class="drop-card relative rounded-2xl p-8 sm:p-11 text-center transition-all duration-200">
+                <div class="flex flex-col items-center justify-center space-y-4">
+                    <div class="icon-box w-14 h-14 rounded-2xl flex items-center justify-center">
+                        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                    </div>
+
+                    <div>
+                        <p class="text-base sm:text-lg font-semibold primary-text" data-i18n="dropTitle">
+                            Drag and drop your PDF here
+                        </p>
+                        <p class="text-xs sm:text-sm muted-text mt-1" data-i18n="dropSubtitle">
+                            Your progress, theme, and typography are saved automatically
+                        </p>
+                    </div>
+
+                    <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3 w-full">
+                        <label for="pdf-input" id="btn-select-pdf" role="button" tabindex="0" class="btn-primary cursor-pointer w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-semibold text-sm transition active:scale-95">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                            </svg>
+                            <span data-i18n="selectPdf">Select PDF file</span>
+                        </label>
+
+                        <button type="button" id="btn-load-sample" class="tool-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-medium text-sm transition active:scale-95">
+                            <span data-i18n="trySample">Try with sample</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="error-banner" class="hidden mt-4 p-4 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-200 text-xs sm:text-sm flex items-start gap-2.5">
+                <svg class="w-5 h-5 text-rose-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span id="error-banner-text">Could not read the PDF file.</span>
+            </div>
+        </div>
+    </main>
+
+    <!-- ==================== DRAG & DROP OVERLAY ==================== -->
+    <div id="global-drag-overlay" class="hidden fixed inset-0 z-50 drag-overlay flex flex-col items-center justify-center p-6 pointer-events-none">
+        <div class="w-16 h-16 rounded-2xl bg-sky-500/15 border border-sky-400/30 text-sky-400 flex items-center justify-center mb-4 animate-bounce">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+            </svg>
+        </div>
+        <p class="text-xl font-bold primary-text" data-i18n="dragOverlay">Drop the PDF file to open it</p>
+    </div>
+
+    <!-- ==================== LOADING MODAL ==================== -->
+    <div id="loading-modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+        <div class="web-page-sheet rounded-2xl p-6 sm:p-8 max-w-xs w-full text-center">
+            <div class="spinner mx-auto mb-4"></div>
+            <h3 class="font-semibold primary-text text-base mb-1" data-i18n="loadingTitle">Processing document...</h3>
+            <p id="loading-status-text" class="text-xs muted-text" data-i18n="loadingSubtitle">Extracting text and editorial structure</p>
+        </div>
+    </div>
+
+    <!-- ==================== READER AREA ==================== -->
+    <section id="reader-container" class="hidden flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 pt-7 sm:pt-10 pb-12">
+        <div class="mb-7 pb-6 border-b border-themed">
+            <div class="flex flex-wrap items-center gap-2 text-xs font-mono mb-3">
+                <span class="badge-pill px-2.5 py-0.5 rounded-md" data-i18n="readerBadge">WEB READING</span>
+                <span class="muted-text">•</span>
+                <span id="meta-read-time" class="muted-text">1 min read</span>
+                <span class="muted-text">•</span>
+                <span id="meta-words-total" class="muted-text">0 words</span>
+            </div>
+            <h1 id="doc-main-title" class="text-2xl sm:text-4xl font-bold primary-text tracking-tight leading-tight">
+                Document Title
+            </h1>
+        </div>
+
+        <div id="pages-output" class="w-full"></div>
+
+        <nav id="page-nav-controls" class="mt-8 flex items-center justify-between gap-3">
+            <button type="button" id="btn-prev" class="tool-btn flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-medium text-sm disabled:opacity-35 disabled:pointer-events-none">
+                <span data-i18n="prevPage">← Previous</span>
+            </button>
+
+            <span id="bottom-page-indicator" class="font-mono text-xs sm:text-sm muted-text px-2">1 / 1</span>
+
+            <button type="button" id="btn-next" class="tool-btn flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl font-medium text-sm disabled:opacity-35 disabled:pointer-events-none">
+                <span data-i18n="nextPage">Next →</span>
+            </button>
+        </nav>
+    </section>
+
+    <!-- ==================== FOOTER (REPO, LINKEDIN, WEBSITE, EN/ES) ==================== -->
+    <footer class="w-full border-t border-themed mt-auto">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-center gap-2.5">
+            <!-- GitHub Repository -->
+            <a id="link-repo" href="https://github.com/diegol117/PDFAsAIChat" target="_blank" rel="noopener noreferrer" class="tool-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
+                </svg>
+                <span data-i18n="linkRepo">Repository</span>
+            </a>
+
+            <!-- LinkedIn -->
+            <a id="link-linkedin" href="https://www.linkedin.com/in/diegolinares117/" target="_blank" rel="noopener noreferrer" class="tool-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium">
+                <svg class="w-4 h-4 text-sky-400" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/>
+                </svg>
+                <span>LinkedIn</span>
+            </a>
+
+            <!-- Personal Website -->
+            <a id="link-website" href="https://diegol117.github.io/" target="_blank" rel="noopener noreferrer" class="tool-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium">
+                <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/>
+                </svg>
+                <span data-i18n="linkWebsite">Website</span>
+            </a>
+
+            <!-- Language Toggle EN / ES -->
+            <button type="button" id="btn-toggle-lang-footer" title="Switch language (EN / ES)" class="tool-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-mono font-semibold">
+                <span class="lang-badge">EN</span>
+            </button>
+        </div>
+    </footer>
+
+    <!-- JavaScript ES Modules -->
+    <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>

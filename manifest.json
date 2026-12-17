@@ -1,0 +1,10 @@
+{
+  "name": "PDFAsAIChat — Chat-Style PDF Reader",
+  "short_name": "PDFAsAIChat",
+  "description": "Free, privacy-first PDF reader that transforms documents into clean, distraction-free web pages with a Gemini / GPT chat-like dark-mode reading experience.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0d10",
+  "theme_color": "#0b0d10",
+  "orientation": "portrait-primary"
+}

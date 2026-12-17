@@ -2,7 +2,7 @@
  * Converts PDF.js textContent into clean semantic editorial HTML.
  * - Separates novel dialogue lines starting with em/en dash (—, –) from blockquotes.
  * - Automatically splits dense paragraphs by word count + sentence ending (avoiding abbreviations/decimals).
- * - Filters out running headers matching the document/book title and edge footers with page numbers or URLs/links.
+ * - Filters out running headers (top margin / smaller header text / title matches) and edge footers with page numbers or URLs/links.
  * - Merges hyphenated line breaks automatically.
  * - Detects headings (h1, h2, h3), lists (ul, ol), blockquotes, and code blocks (pre/code).
  */
@@ -89,15 +89,32 @@ export function convertTextContentToHTML(textContent, docTitle = '') {
             return false;
         }
 
-        // 3. Encabezado superior que coincide con el título del libro/documento
-        if (isTopEdge && normalizedTitle && normalizedTitle.length >= 4) {
-            const normLine = normalizeForMatch(t);
-            if (
-                normLine === normalizedTitle ||
-                (normLine.length >= 5 && normalizedTitle.includes(normLine)) ||
-                (t.length <= 100 && normLine.includes(normalizedTitle))
-            ) {
+        // 3. Encabezados generales en la parte superior de la página
+        if (isTopEdge) {
+            const nextLine = lines[idx + 1];
+            const gapToNext = nextLine ? Math.abs(line.y - nextLine.y) : 0;
+            const isSmallHeader = line.size <= bodySize * 0.92 && t.length <= 120;
+            const isIsolatedShortHeader = t.length <= 100 && gapToNext > bodySize * 1.9 && line.size <= bodySize * 1.1;
+            const isRunningHeaderPattern =
+                t.length <= 95 &&
+                !isSentenceEndingWithLowercase(t) &&
+                gapToNext > bodySize * 1.35 &&
+                line.size <= bodySize * 1.05 &&
+                idx === 0;
+
+            if (isSmallHeader || isIsolatedShortHeader || isRunningHeaderPattern) {
                 return false;
+            }
+
+            if (normalizedTitle && normalizedTitle.length >= 4) {
+                const normLine = normalizeForMatch(t);
+                if (
+                    normLine === normalizedTitle ||
+                    (normLine.length >= 5 && normalizedTitle.includes(normLine)) ||
+                    (t.length <= 100 && normLine.includes(normalizedTitle))
+                ) {
+                    return false;
+                }
             }
         }
 
@@ -228,6 +245,10 @@ export function convertTextContentToHTML(textContent, docTitle = '') {
         wordCount: plainWords,
         isScanned: plainWords < 5
     };
+}
+
+function isSentenceEndingWithLowercase(str) {
+    return /[a-záéíóúüñ,;:]$/.test(str.trim());
 }
 
 function normalizeForMatch(str) {

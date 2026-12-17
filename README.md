@@ -25,6 +25,11 @@ PDFAsAIChat works best with **text-based, linear-reading documents**:
 
 *(Tip: Use the **Original PDF** toggle button in the toolbar anytime you want to inspect a table, figure, or formula in its original layout.)*
 
+## Run Locally (ZIP / Repository)
+Because the app uses ES modules (`<script type="module">`), it is best run from a local web server rather than opened directly with `file://`:
+- **Windows (Double-click):** Extract the ZIP and double-click `start-local.bat` in the project root (requires Python or Node.js/`npx`). To launch from the Desktop without moving the script, create a Desktop shortcut to `start-local.bat`.
+- **Linux / macOS / Git Bash:** Run `./start-local.sh` from the project directory (optionally pass a custom port, e.g., `./start-local.sh 8080`).
+
 ## Live Demo & Links
 - **Live App:** [https://diegol117.github.io/PDFAsAIChat/](https://diegol117.github.io/PDFAsAIChat/)
 - **Repository:** [https://github.com/diegol117/PDFAsAIChat](https://github.com/diegol117/PDFAsAIChat)

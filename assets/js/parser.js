@@ -2,12 +2,13 @@
  * Converts PDF.js textContent into clean semantic editorial HTML.
  * - Separates novel dialogue lines starting with em/en dash (—, –) from blockquotes.
  * - Automatically splits dense paragraphs by word count + sentence ending (avoiding abbreviations/decimals).
+ * - Filters out running headers matching the document/book title and edge footers with page numbers or URLs/links.
  * - Merges hyphenated line breaks automatically.
  * - Detects headings (h1, h2, h3), lists (ul, ol), blockquotes, and code blocks (pre/code).
  */
 const MIN_PARAGRAPH_WORDS = 50;
 
-export function convertTextContentToHTML(textContent) {
+export function convertTextContentToHTML(textContent, docTitle = '') {
     const items = (textContent.items || []).filter(item => item.str && item.str.trim().length > 0);
     if (items.length === 0) {
         return { html: '', wordCount: 0, isScanned: true };
@@ -69,13 +70,38 @@ export function convertTextContentToHTML(textContent) {
     });
     if (currentLine) lines.push(currentLine);
 
+    const normalizedTitle = normalizeForMatch(docTitle);
+
     const cleanLines = lines.filter((line, idx) => {
         const t = line.text.trim();
-        const isEdge = idx === 0 || idx === lines.length - 1;
-        if (isEdge && /^(\d+|página\s*\d+|page\s*\d+|-\s*\d+\s*-)$/i.test(t)) {
+        if (!t) return false;
+
+        const isTopEdge = idx <= 1;
+        const isBottomEdge = idx >= lines.length - 2;
+
+        // 1. Numeración en encabezado o pie de página
+        if ((isTopEdge || isBottomEdge) && /^(\d+|página\s*\d+|page\s*\d+|-\s*\d+\s*-)$/i.test(t)) {
             return false;
         }
-        return t.length > 0;
+
+        // 2. Pie de nota con enlace/URL o numeración al final de la página
+        if (isBottomEdge && (hasLinkOrUrl(t) || /^(\[\d+\]|\d+[\.)]?\s+https?:\/\/|https?:\/\/|www\.)/i.test(t))) {
+            return false;
+        }
+
+        // 3. Encabezado superior que coincide con el título del libro/documento
+        if (isTopEdge && normalizedTitle && normalizedTitle.length >= 4) {
+            const normLine = normalizeForMatch(t);
+            if (
+                normLine === normalizedTitle ||
+                (normLine.length >= 5 && normalizedTitle.includes(normLine)) ||
+                (t.length <= 100 && normLine.includes(normalizedTitle))
+            ) {
+                return false;
+            }
+        }
+
+        return true;
     });
 
     const leftValues = cleanLines.map(l => Math.round(l.xStart)).sort((a, b) => a - b);
@@ -202,6 +228,20 @@ export function convertTextContentToHTML(textContent) {
         wordCount: plainWords,
         isScanned: plainWords < 5
     };
+}
+
+function normalizeForMatch(str) {
+    return (str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function hasLinkOrUrl(str) {
+    return /(https?:\/\/|www\.|[a-z0-9-]+\.(?:com|org|net|edu|gov|io|co|es|ar|mx|ve|uk|info|me|ly|gl)(?:\/\S*)?)/i.test(str);
 }
 
 function countWords(str) {

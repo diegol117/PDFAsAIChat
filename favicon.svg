@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#11151d"/>
+      <stop offset="100%" stop-color="#0b0d10"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bgGrad)" stroke="#1f2430" stroke-width="2"/>
+  <path d="M18 16h18l10 10v22a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V20a4 4 0 0 1 4-4z" fill="#171b24" stroke="#d4dbe4" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M36 16v10h10" fill="none" stroke="#d4dbe4" stroke-width="2.2" stroke-linejoin="round"/>
+  <line x1="20" y1="33" x2="34" y2="33" stroke="#8b949e" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="20" y1="39" x2="31" y2="39" stroke="#8b949e" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M37 31h11a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-5l-5 4v-4h-1a4 4 0 0 1-4-4v-7a4 4 0 0 1 4-4z" fill="url(#accentGrad)"/>
+  <circle cx="42.5" cy="38.5" r="1.4" fill="#0b0d10"/>
+  <circle cx="47.5" cy="38.5" r="1.4" fill="#0b0d10"/>
+</svg>

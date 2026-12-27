@@ -1,10 +1,11 @@
 /**
- * LocalStorage persistence for user preferences (default language: English) and document progress.
+ * LocalStorage persistence for user preferences and document progress.
  */
 const KEYS = {
     FONT: 'pdf_reader_font',
     FONT_SIZE: 'pdf_reader_font_size',
     THEME: 'pdf_reader_theme',
+    STYLE: 'pdf_reader_style',
     VIEW_MODE: 'pdf_reader_view_mode',
     LANG: 'pdf_reader_lang'
 };
@@ -14,6 +15,7 @@ export function loadPreferences() {
         fontType: localStorage.getItem(KEYS.FONT) || 'serif',
         fontSizeRem: parseFloat(localStorage.getItem(KEYS.FONT_SIZE)) || 1.125,
         theme: localStorage.getItem(KEYS.THEME) || 'dark',
+        readingStyle: localStorage.getItem(KEYS.STYLE) || 'ai-chat',
         viewMode: localStorage.getItem(KEYS.VIEW_MODE) || 'single',
         lang: localStorage.getItem(KEYS.LANG) || 'en'
     };

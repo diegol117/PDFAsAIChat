@@ -8,8 +8,15 @@ if (typeof pdfjsLib !== 'undefined') {
 }
 
 const prefs = loadPreferences();
-const THEMES = ['dark', 'sepia', 'light'];
-const THEME_COLORS = { dark: '#0b0d10', sepia: '#f4ecd8', light: '#f6f8fa' };
+const THEMES = ['dark', 'oled', 'sepia', 'nord', 'light'];
+const READING_STYLES = ['ai-chat', 'book', 'ereader', 'academic', 'focus'];
+const THEME_COLORS = {
+    dark: '#0b0d10',
+    oled: '#000000',
+    sepia: '#f4ecd8',
+    nord: '#242933',
+    light: '#f6f8fa'
+};
 
 const state = {
     pdfDoc: null,
@@ -25,6 +32,7 @@ const state = {
     fontType: prefs.fontType,
     fontSizeRem: prefs.fontSizeRem,
     theme: THEMES.includes(prefs.theme) ? prefs.theme : 'dark',
+    readingStyle: READING_STYLES.includes(prefs.readingStyle) ? prefs.readingStyle : 'ai-chat',
     lang: prefs.lang === 'es' ? 'es' : 'en'
 };
 
@@ -38,18 +46,21 @@ const el = {
     errorBanner: document.getElementById('error-banner'),
     errorBannerText: document.getElementById('error-banner-text'),
     loadingModal: document.getElementById('loading-modal'),
+    loadingTitleText: document.getElementById('loading-title-text'),
     loadingStatusText: document.getElementById('loading-status-text'),
     topToolbar: document.getElementById('top-toolbar'),
     progressBar: document.getElementById('reading-progress-bar'),
     topPageIndicator: document.getElementById('top-page-indicator'),
     btnModeSingle: document.getElementById('btn-mode-single'),
     btnModeContinuous: document.getElementById('btn-mode-continuous'),
+    selectReadingStyle: document.getElementById('select-reading-style'),
     btnToggleTheme: document.getElementById('btn-toggle-theme'),
     themeLabel: document.getElementById('theme-label'),
     btnToggleFont: document.getElementById('btn-toggle-font'),
     fontLabel: document.getElementById('font-label'),
     btnFontDown: document.getElementById('btn-font-down'),
     btnFontUp: document.getElementById('btn-font-up'),
+    btnDownloadPdf: document.getElementById('btn-download-pdf'),
     btnToggleOriginal: document.getElementById('btn-toggle-original'),
     originalBtnLabel: document.getElementById('original-btn-label'),
     readerContainer: document.getElementById('reader-container'),
@@ -74,7 +85,6 @@ function applyLanguage(lang) {
 
     const dict = t();
 
-    // Update static elements
     document.querySelectorAll('[data-i18n]').forEach(node => {
         const key = node.getAttribute('data-i18n');
         if (typeof dict[key] === 'string') {
@@ -82,7 +92,6 @@ function applyLanguage(lang) {
         }
     });
 
-    // Update titles / tooltips
     document.querySelectorAll('[data-i18n-title]').forEach(node => {
         const key = node.getAttribute('data-i18n-title');
         if (typeof dict[key] === 'string') {
@@ -90,16 +99,13 @@ function applyLanguage(lang) {
         }
     });
 
-    // Update all EN/ES toggle badges
     document.querySelectorAll('.lang-badge').forEach(badge => {
         badge.textContent = state.lang.toUpperCase();
     });
 
-    // Update dynamic labels
-    el.themeLabel.textContent = dict.themes[state.theme];
+    el.themeLabel.textContent = dict.themes[state.theme] || dict.themes.dark;
     el.originalBtnLabel.textContent = state.showOriginal ? dict.articleBtn : dict.originalBtn;
 
-    // If sample is open, switch sample text to selected language
     if (state.isSampleMode && !el.readerContainer.classList.contains('hidden')) {
         const sample = getSampleDocument(state.lang);
         state.docTitle = sample.docTitle;
@@ -118,13 +124,22 @@ function applyLanguage(lang) {
 }
 
 function applyTheme(theme) {
-    state.theme = theme;
-    document.documentElement.setAttribute('data-theme', theme);
-    el.themeLabel.textContent = t().themes[theme];
+    state.theme = THEMES.includes(theme) ? theme : 'dark';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    el.themeLabel.textContent = t().themes[state.theme];
     if (el.metaThemeColor) {
-        el.metaThemeColor.setAttribute('content', THEME_COLORS[theme]);
+        el.metaThemeColor.setAttribute('content', THEME_COLORS[state.theme]);
     }
-    savePreference('THEME', theme);
+    savePreference('THEME', state.theme);
+}
+
+function applyReadingStyle(style) {
+    state.readingStyle = READING_STYLES.includes(style) ? style : 'ai-chat';
+    document.documentElement.setAttribute('data-style', state.readingStyle);
+    if (el.selectReadingStyle) {
+        el.selectReadingStyle.value = state.readingStyle;
+    }
+    savePreference('STYLE', state.readingStyle);
 }
 
 function applyFontUI() {
@@ -145,9 +160,10 @@ function hideError() {
 // Initial state hydration
 applyLanguage(state.lang);
 applyTheme(state.theme);
+applyReadingStyle(state.readingStyle);
 applyFontUI();
 
-// Bind all language switcher buttons
+// Bind language switcher buttons
 ['btn-toggle-lang-landing', 'btn-toggle-lang-reader', 'btn-toggle-lang-footer'].forEach(id => {
     const btn = document.getElementById(id);
     if (btn) {
@@ -156,6 +172,182 @@ applyFontUI();
         });
     }
 });
+
+// ==================== PDF IMAGE EXTRACTION ====================
+function multiplyMatrix(m1, m2) {
+    return [
+        m1[0] * m2[0] + m1[2] * m2[1],
+        m1[1] * m2[0] + m1[3] * m2[1],
+        m1[0] * m2[2] + m1[2] * m2[3],
+        m1[1] * m2[2] + m1[3] * m2[3],
+        m1[0] * m2[4] + m1[2] * m2[5] + m1[4],
+        m1[1] * m2[4] + m1[3] * m2[5] + m1[5]
+    ];
+}
+
+function getImageBoxFromCTM(ctm) {
+    const corners = [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1]
+    ].map(([px, py]) => [
+        ctm[0] * px + ctm[2] * py + ctm[4],
+        ctm[1] * px + ctm[3] * py + ctm[5]
+    ]);
+
+    const xs = corners.map(c => c[0]);
+    const ys = corners.map(c => c[1]);
+    return {
+        minX: Math.min(...xs),
+        maxX: Math.max(...xs),
+        minY: Math.min(...ys),
+        maxY: Math.max(...ys)
+    };
+}
+
+function mergeOverlappingBoxes(boxes, tolerance = 6) {
+    if (boxes.length <= 1) return boxes;
+    const merged = boxes.map(b => ({ ...b }));
+    let changed = true;
+
+    while (changed) {
+        changed = false;
+        for (let i = 0; i < merged.length; i++) {
+            for (let j = i + 1; j < merged.length; j++) {
+                const a = merged[i];
+                const b = merged[j];
+                const overlapsX = a.minX <= b.maxX + tolerance && a.maxX + tolerance >= b.minX;
+                const overlapsY = a.minY <= b.maxY + tolerance && a.maxY + tolerance >= b.minY;
+                if (overlapsX && overlapsY) {
+                    a.minX = Math.min(a.minX, b.minX);
+                    a.maxX = Math.max(a.maxX, b.maxX);
+                    a.minY = Math.min(a.minY, b.minY);
+                    a.maxY = Math.max(a.maxY, b.maxY);
+                    merged.splice(j, 1);
+                    changed = true;
+                    break;
+                }
+            }
+            if (changed) break;
+        }
+    }
+    return merged;
+}
+
+function isCanvasUniformColor(ctx, w, h) {
+    const data = ctx.getImageData(0, 0, w, h).data;
+    const step = Math.max(4, Math.floor((w * h) / 400) * 4);
+    const r0 = data[0], g0 = data[1], b0 = data[2];
+    let diffCount = 0;
+    for (let i = 0; i < data.length; i += step) {
+        if (Math.abs(data[i] - r0) > 14 || Math.abs(data[i + 1] - g0) > 14 || Math.abs(data[i + 2] - b0) > 14) {
+            diffCount++;
+            if (diffCount > 6) return false;
+        }
+    }
+    return true;
+}
+
+async function extractPageImages(page, hasSubstantialText) {
+    try {
+        const OPS = pdfjsLib.OPS;
+        const opList = await page.getOperatorList();
+        const unscaled = page.getViewport({ scale: 1 });
+        const pageArea = unscaled.width * unscaled.height;
+
+        const imageOps = new Set([
+            OPS.paintImageXObject,
+            OPS.paintJpegXObject,
+            OPS.paintInlineImageXObject,
+            OPS.paintImageXObjectRepeat
+        ].filter(Boolean));
+
+        let ctm = [1, 0, 0, 1, 0, 0];
+        const stack = [];
+        const rawBoxes = [];
+
+        for (let i = 0; i < opList.fnArray.length; i++) {
+            const fn = opList.fnArray[i];
+            const args = opList.argsArray[i];
+
+            if (fn === OPS.save) {
+                stack.push([...ctm]);
+            } else if (fn === OPS.restore) {
+                ctm = stack.pop() || [1, 0, 0, 1, 0, 0];
+            } else if (fn === OPS.transform && args && args.length >= 6) {
+                ctm = multiplyMatrix(ctm, args);
+            } else if (imageOps.has(fn)) {
+                const box = getImageBoxFromCTM(ctm);
+                const w = box.maxX - box.minX;
+                const h = box.maxY - box.minY;
+                const areaRatio = (w * h) / pageArea;
+
+                // Ignore tiny icons/hairlines and full-page background textures when text exists
+                if (w >= 42 && h >= 42 && !(hasSubstantialText && areaRatio > 0.88)) {
+                    rawBoxes.push(box);
+                }
+            }
+        }
+
+        if (rawBoxes.length === 0) return [];
+
+        const boxes = mergeOverlappingBoxes(rawBoxes, 8).filter(box => {
+            const w = box.maxX - box.minX;
+            const h = box.maxY - box.minY;
+            const areaRatio = (w * h) / pageArea;
+            return w >= 42 && h >= 42 && !(hasSubstantialText && areaRatio > 0.88);
+        });
+
+        if (boxes.length === 0) return [];
+
+        // Render page once onto offscreen canvas and crop exact image bounding boxes
+        const renderScale = 2.0;
+        const viewport = page.getViewport({ scale: renderScale });
+        const pageCanvas = document.createElement('canvas');
+        pageCanvas.width = Math.ceil(viewport.width);
+        pageCanvas.height = Math.ceil(viewport.height);
+        const pageCtx = pageCanvas.getContext('2d', { willReadFrequently: true });
+        await page.render({ canvasContext: pageCtx, viewport }).promise;
+
+        const extracted = [];
+        for (const box of boxes) {
+            const rect = viewport.convertToViewportRectangle([box.minX, box.minY, box.maxX, box.maxY]);
+            const sx = Math.max(0, Math.floor(Math.min(rect[0], rect[2])));
+            const sy = Math.max(0, Math.floor(Math.min(rect[1], rect[3])));
+            const ex = Math.min(pageCanvas.width, Math.ceil(Math.max(rect[0], rect[2])));
+            const ey = Math.min(pageCanvas.height, Math.ceil(Math.max(rect[1], rect[3])));
+            const cw = ex - sx;
+            const ch = ey - sy;
+
+            if (cw < 48 || ch < 48) continue;
+
+            const cropCanvas = document.createElement('canvas');
+            cropCanvas.width = cw;
+            cropCanvas.height = ch;
+            const cropCtx = cropCanvas.getContext('2d', { willReadFrequently: true });
+            cropCtx.drawImage(pageCanvas, sx, sy, cw, ch, 0, 0, cw, ch);
+
+            if (isCanvasUniformColor(cropCtx, cw, ch)) continue;
+
+            extracted.push({
+                yTop: box.maxY,
+                yBottom: box.minY,
+                width: cw,
+                height: ch,
+                dataUrl: cropCanvas.toDataURL('image/jpeg', 0.9)
+            });
+        }
+
+        // Release temporary canvas memory
+        pageCanvas.width = 0;
+        pageCanvas.height = 0;
+        return extracted;
+    } catch (err) {
+        console.warn('Could not extract images from page:', err);
+        return [];
+    }
+}
 
 // ==================== FILE LOADING ====================
 el.btnSelectPdf.addEventListener('keydown', (e) => {
@@ -207,6 +399,7 @@ async function handlePdfFile(file) {
     }
 
     try {
+        el.loadingTitleText.textContent = dict.loadingTitle;
         el.loadingModal.classList.remove('hidden');
         el.loadingStatusText.textContent = dict.loadingOpening;
 
@@ -227,7 +420,9 @@ async function handlePdfFile(file) {
             el.loadingStatusText.textContent = dict.loadingPage(pageNum, state.totalPages);
             const page = await pdfDoc.getPage(pageNum);
             const textContent = await page.getTextContent();
-            const parsed = convertTextContentToHTML(textContent);
+            const textLen = (textContent.items || []).reduce((sum, it) => sum + (it.str ? it.str.trim().length : 0), 0);
+            const pageImages = await extractPageImages(page, textLen > 40);
+            const parsed = convertTextContentToHTML(textContent, state.docTitle, pageImages);
             state.pages.push(parsed);
             totalWords += parsed.wordCount;
         }
@@ -360,6 +555,162 @@ async function renderPdfPageCanvas(container, pageNum) {
     await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
 }
 
+// ==================== DOWNLOAD STYLED PDF ====================
+async function downloadFormattedPdf() {
+    if (!state.pages || state.pages.length === 0) return;
+    const dict = t();
+
+    // Fallback to native print if html2pdf failed to load
+    if (typeof window.html2pdf === 'undefined') {
+        window.print();
+        return;
+    }
+
+    const host = document.createElement('div');
+    host.style.position = 'fixed';
+    host.style.left = '-100000px';
+    host.style.top = '0';
+    host.style.width = '794px';
+    host.style.zIndex = '-1';
+    document.body.appendChild(host);
+
+    try {
+        el.loadingTitleText.textContent = dict.exportingTitle;
+        el.loadingStatusText.textContent = dict.exportingPrepare;
+        el.loadingModal.classList.remove('hidden');
+
+        const fontClass = state.fontType === 'serif' ? 'font-serif-mode' : 'font-sans-mode';
+        const computedBg = getComputedStyle(document.documentElement).getPropertyValue('--bg-card').trim() || THEME_COLORS[state.theme];
+
+        // Collect all content nodes from all pages
+        const sourceNodes = [];
+
+        const titleBlock = document.createElement('div');
+        titleBlock.style.marginBottom = '22px';
+        titleBlock.style.paddingBottom = '14px';
+        titleBlock.style.borderBottom = '1px solid var(--border)';
+        titleBlock.innerHTML = `<h1 style="margin:0;font-size:1.75em;line-height:1.25;">${escapeSimple(state.docTitle || 'Document')}</h1>`;
+        sourceNodes.push(titleBlock);
+
+        for (let i = 0; i < state.pages.length; i++) {
+            const p = state.pages[i];
+            if (p.isScanned && state.pdfDoc) {
+                const page = await state.pdfDoc.getPage(i + 1);
+                const viewport = page.getViewport({ scale: 1.5 });
+                const c = document.createElement('canvas');
+                c.width = viewport.width;
+                c.height = viewport.height;
+                await page.render({ canvasContext: c.getContext('2d'), viewport }).promise;
+                const fig = document.createElement('figure');
+                fig.className = 'pdf-embedded-figure';
+                fig.innerHTML = `<img src="${c.toDataURL('image/jpeg', 0.88)}" alt="" />`;
+                sourceNodes.push(fig);
+            } else if (p.html) {
+                const temp = document.createElement('div');
+                temp.innerHTML = p.html;
+                Array.from(temp.children).forEach(child => sourceNodes.push(child));
+            }
+        }
+
+        // Virtual A4 pagination with widow/orphan heading and block protection
+        const MAX_CONTENT_H = 975;
+        const exportPages = [];
+
+        const createExportPage = () => {
+            const pageEl = document.createElement('div');
+            pageEl.className = 'pdf-export-page';
+            pageEl.style.backgroundColor = computedBg;
+
+            const contentEl = document.createElement('div');
+            contentEl.className = `article-prose ${fontClass}`;
+
+            const footerEl = document.createElement('div');
+            footerEl.className = 'pdf-export-footer';
+
+            pageEl.appendChild(contentEl);
+            pageEl.appendChild(footerEl);
+            host.appendChild(pageEl);
+            exportPages.push({ pageEl, contentEl, footerEl });
+            return { pageEl, contentEl, footerEl };
+        };
+
+        let current = createExportPage();
+
+        for (let i = 0; i < sourceNodes.length; i++) {
+            const node = sourceNodes[i];
+            const isHeading = /^H[1-3]$/.test(node.tagName);
+
+            current.contentEl.appendChild(node);
+            const overflows = current.contentEl.scrollHeight > MAX_CONTENT_H;
+
+            // Orphan heading protection: keep heading glued to at least ~90px of following content
+            const headingNearBottom = isHeading && current.contentEl.children.length > 1 && (MAX_CONTENT_H - current.contentEl.scrollHeight < 95);
+
+            if ((overflows || headingNearBottom) && current.contentEl.children.length > 1) {
+                current.contentEl.removeChild(node);
+                current = createExportPage();
+                current.contentEl.appendChild(node);
+            }
+        }
+
+        // Fill footers with final page numbers
+        const totalExportPages = exportPages.length;
+        exportPages.forEach((p, idx) => {
+            p.footerEl.innerHTML = `<span>${escapeSimple(state.docTitle || '')}</span><span>${idx + 1} / ${totalExportPages}</span>`;
+        });
+
+        const safeName = (state.docTitle || 'document')
+            .replace(/[^a-z0-9áéíóúüñ\-_\s]/gi, '')
+            .trim()
+            .replace(/\s+/g, '_');
+        const filename = `${safeName}_${state.readingStyle}_${state.theme}.pdf`;
+
+        const opt = {
+            margin: 0,
+            filename,
+            image: { type: 'jpeg', quality: 0.92 },
+            html2canvas: {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: computedBg,
+                logging: false,
+                windowWidth: 794
+            },
+            jsPDF: { unit: 'px', format: [794, 1123], orientation: 'portrait', hotfixes: ['px_scaling'] }
+        };
+
+        el.loadingStatusText.textContent = dict.exportingPage(1, totalExportPages);
+        let worker = window.html2pdf().set(opt).from(exportPages[0].pageEl).toPdf();
+
+        for (let i = 1; i < totalExportPages; i++) {
+            const pageIndex = i;
+            worker = worker
+                .get('pdf')
+                .then(pdf => {
+                    el.loadingStatusText.textContent = dict.exportingPage(pageIndex + 1, totalExportPages);
+                    pdf.addPage([794, 1123], 'portrait');
+                })
+                .from(exportPages[pageIndex].pageEl)
+                .toContainer()
+                .toCanvas()
+                .toPdf();
+        }
+
+        el.loadingStatusText.textContent = dict.exportingSaving;
+        await worker.save();
+    } catch (err) {
+        console.error('Styled PDF export error:', err);
+        window.print();
+    } finally {
+        host.remove();
+        el.loadingModal.classList.add('hidden');
+    }
+}
+
+function escapeSimple(str) {
+    return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 // ==================== NAVIGATION & CONTROLS ====================
 function updateNavigationIndicators() {
     el.topPageIndicator.textContent = t().pageShort(state.currentPage, state.totalPages);
@@ -439,6 +790,12 @@ el.btnModeContinuous.addEventListener('click', () => {
     renderCurrentView();
 });
 
+if (el.selectReadingStyle) {
+    el.selectReadingStyle.addEventListener('change', (e) => {
+        applyReadingStyle(e.target.value);
+    });
+}
+
 el.btnToggleTheme.addEventListener('click', () => {
     const idx = THEMES.indexOf(state.theme);
     applyTheme(THEMES[(idx + 1) % THEMES.length]);
@@ -462,6 +819,12 @@ function changeFontSize(delta) {
 
 el.btnFontDown.addEventListener('click', () => changeFontSize(-0.075));
 el.btnFontUp.addEventListener('click', () => changeFontSize(0.075));
+
+if (el.btnDownloadPdf) {
+    el.btnDownloadPdf.addEventListener('click', () => {
+        downloadFormattedPdf();
+    });
+}
 
 el.btnToggleOriginal.addEventListener('click', () => {
     if (!state.pdfDoc) return;
